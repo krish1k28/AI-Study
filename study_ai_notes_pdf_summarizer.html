@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study AI — Notes &amp; PDF Summarizer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            paper: '#F8F7F4',
+            surface: '#FFFFFF',
+            ink: '#181B20',
+            muted: '#5C6470',
+            border: '#E4E0D8',
+            navy: {
+              DEFAULT: '#1B365D',
+              hover: '#142947',
+              soft: '#EEF2F7',
+            },
+            sage: {
+              DEFAULT: '#2D5A43',
+              soft: '#EDF4F0',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F8F7F4;
+      color: #181B20;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .editorial-title {
+      font-family: 'Newsreader', Georgia, serif;
+      letter-spacing: -0.015em;
+    }
+    .formula-box .katex-display {
+      margin: 0.35rem 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.25rem 0;
+    }
+    @media print {
+      header, #input-panel, #output-actions, #sample-banner, #api-modal, #toast-container {
+        display: none !important;
+      }
+      body {
+        background: #FFFFFF !important;
+      }
+      #output-panel {
+        border: none !important;
+        box-shadow: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Navigation -->
+  <header class="bg-surface border-b border-border sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-navy flex items-center justify-center text-white shrink-0">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-baseline gap-2">
+            <span class="editorial-title text-xl font-semibold text-ink tracking-tight">Study AI</span>
+            <span class="hidden sm:inline-block text-xs font-medium text-muted border-l border-border pl-2">Notes &amp; PDF Summarizer</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <button id="open-guide-btn" type="button" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-muted hover:text-ink hover:bg-paper border border-transparent hover:border-border transition-colors">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+          <span>API Key Guide</span>
+        </button>
+        <button id="open-api-btn" type="button" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border border-border bg-paper hover:bg-navy-soft hover:border-navy/30 text-ink transition-colors">
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="api-status-label">Connect API Key</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-muted"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- Page Intro -->
+    <div class="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div>
+        <h1 class="editorial-title text-2xl sm:text-3xl font-semibold text-ink">Notes &amp; PDF Summarizer</h1>
+        <p class="text-sm text-muted mt-1 max-w-2xl">Upload textbook chapters, lecture PDFs, or photos of handwritten notes to extract concise bullet summaries, key formulas, and exam definitions.</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-muted">
+        <i data-lucide="shield-check" class="w-4 h-4 text-sage shrink-0"></i>
+        <span>Client-side BYOK &middot; Keys never leave your browser</span>
+      </div>
+    </div>
+
+    <!-- Two-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left Column: Source Material & Controls -->
+      <section id="input-panel" class="lg:col-span-5 bg-surface border border-border rounded-xl shadow-sm p-5 space-y-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-ink uppercase tracking-wider">1. Source Material</h2>
+          <button id="clear-input-btn" type="button" class="text-xs font-medium text-muted hover:text-ink transition-colors">Clear all</button>
+        </div>
+
+        <!-- Dropzone -->
+        <div id="dropzone" class="border-2 border-dashed border-border hover:border-navy/50 rounded-xl p-5 text-center cursor-pointer transition-colors bg-paper/50">
+          <input id="file-input" type="file" accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp" class="hidden" />
+          <div class="w-10 h-10 rounded-full bg-navy-soft text-navy mx-auto flex items-center justify-center mb-2.5">
+            <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+          </div>
+          <p class="text-sm font-medium text-ink">Drop a PDF, handwritten note image, or text file</p>
+          <p class="text-xs text-muted mt-1">Supports <span class="font-medium text-ink">.pdf</span>, <span class="font-medium text-ink">.png / .jpg</span> (handwritten notes), <span class="font-medium text-ink">.txt / .md</span></p>
+          <button id="browse-btn" type="button" class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface border border-border text-ink hover:bg-paper transition-colors">
+            <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+            <span>Browse Files</span>
+          </button>
+        </div>
+
+        <!-- Attached File Preview -->
+        <div id="file-preview" class="hidden rounded-lg border border-border bg-paper p-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="file-icon-wrap" class="w-9 h-9 rounded-lg bg-navy-soft text-navy flex items-center justify-center shrink-0">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <p id="file-name" class="text-xs font-semibold text-ink truncate"></p>
+              <p id="file-meta" class="text-[11px] text-muted"></p>
+            </div>
+          </div>
+          <button id="remove-file-btn" type="button" class="p-1.5 rounded-md text-muted hover:text-ink hover:bg-surface transition-colors" title="Remove file">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Handwritten Image Thumbnail -->
+        <div id="image-preview-wrap" class="hidden rounded-lg border border-border overflow-hidden bg-paper">
+          <img id="image-preview" alt="Uploaded handwritten notes preview" class="max-h-48 w-full object-contain mx-auto" />
+        </div>
+
+        <!-- Or Paste Text -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="notes-textarea" class="text-xs font-medium text-ink">Chapter text or typed notes</label>
+            <span id="char-count" class="text-[11px] text-muted">0 chars</span>
+          </div>
+          <textarea id="notes-textarea" rows="7" placeholder="Paste a long textbook chapter, lecture transcript, or study notes here..." class="w-full rounded-lg border border-border bg-paper/40 focus:bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy transition-colors resize-y"></textarea>
+        </div>
+
+        <!-- Sample Presets -->
+        <div>
+          <p class="text-[11px] font-medium text-muted uppercase tracking-wider mb-2">Load Sample Material</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-sample="thermodynamics" class="sample-btn px-2.5 py-1 rounded-md text-xs font-medium bg-paper hover:bg-navy-soft text-ink border border-border transition-colors">Thermodynamics Ch. 4</button>
+            <button type="button" data-sample="linear-algebra" class="sample-btn px-2.5 py-1 rounded-md text-xs font-medium bg-paper hover:bg-navy-soft text-ink border border-border transition-colors">Linear Algebra: Eigenvalues</button>
+            <button type="button" data-sample="kinetics" class="sample-btn px-2.5 py-1 rounded-md text-xs font-medium bg-paper hover:bg-navy-soft text-ink border border-border transition-colors">Chemical Kinetics</button>
+          </div>
+        </div>
+
+        <!-- Extraction Settings -->
+        <div class="pt-2 border-t border-border space-y-3">
+          <h2 class="text-sm font-semibold text-ink uppercase tracking-wider">2. Extraction Preferences</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="depth-select" class="block text-xs font-medium text-muted mb-1">Summary Depth</label>
+              <select id="depth-select" class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">
+                <option value="concise">Concise Bullet Points</option>
+                <option value="detailed">Detailed Chapter Breakdown</option>
+                <option value="exam">Exam Quick-Review</option>
+              </select>
+            </div>
+            <div>
+              <label for="focus-select" class="block text-xs font-medium text-muted mb-1">Extraction Focus</label>
+              <select id="focus-select" class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy">
+                <option value="balanced">Summary + Key Formulas</option>
+                <option value="formulas">Formulas &amp; Derivations Focus</option>
+                <option value="concepts">Core Concepts &amp; Definitions</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Action -->
+        <div class="space-y-2 pt-1">
+          <button id="summarize-btn" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-navy hover:bg-navy-hover text-white shadow-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span id="summarize-btn-text">Summarize &amp; Extract Formulas</span>
+          </button>
+          <button id="demo-extract-btn" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-muted hover:text-ink bg-paper hover:bg-border/40 border border-border transition-colors">
+            <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+            <span>Preview Output Without API Key (Demo Mode)</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Structured Study Output -->
+      <section id="output-panel" class="lg:col-span-7 bg-surface border border-border rounded-xl shadow-sm overflow-hidden flex flex-col">
+        <!-- Output Header -->
+        <div class="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3 bg-paper/40">
+          <div class="flex items-center gap-2">
+            <i data-lucide="file-check-2" class="w-4 h-4 text-navy"></i>
+            <h2 id="output-doc-title" class="editorial-title text-lg font-semibold text-ink">Classical Mechanics: Work, Energy &amp; Momentum</h2>
+          </div>
+          <div id="output-actions" class="flex items-center gap-2">
+            <button id="copy-md-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface border border-border text-ink hover:bg-paper transition-colors">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Copy Notes</span>
+            </button>
+            <button id="print-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface border border-border text-ink hover:bg-paper transition-colors">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+              <span>Print / PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sample / Provider Status Banner -->
+        <div id="sample-banner" class="px-5 py-2.5 bg-navy-soft/70 border-b border-border flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-navy">
+            <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
+            <span id="output-status-text">Showing sample study sheet. Connect your API key and upload notes to generate your own.</span>
+          </div>
+          <button id="banner-connect-btn" type="button" class="font-semibold text-navy underline underline-offset-2 hover:text-navy-hover">Set API Key</button>
+        </div>
+
+        <!-- Output Tabs -->
+        <div class="px-5 pt-3 border-b border-border flex items-center gap-4 text-xs font-medium">
+          <button type="button" data-tab="all" class="output-tab pb-2.5 border-b-2 border-navy text-navy">Full Study Sheet</button>
+          <button type="button" data-tab="summary" class="output-tab pb-2.5 border-b-2 border-transparent text-muted hover:text-ink">Bullet Summary</button>
+          <button type="button" data-tab="formulas" class="output-tab pb-2.5 border-b-2 border-transparent text-muted hover:text-ink">Key Formulas (<span id="formula-count">4</span>)</button>
+        </div>
+
+        <!-- Output Content -->
+        <div id="output-body" class="p-5 sm:p-6 space-y-6">
+          <!-- Loading State -->
+          <div id="loading-state" class="hidden py-14 text-center space-y-3">
+            <div class="w-10 h-10 border-2 border-navy/20 border-t-navy rounded-full animate-spin mx-auto"></div>
+            <p id="loading-status-text" class="text-sm font-medium text-ink">Analyzing study material...</p>
+            <p class="text-xs text-muted">Extracting concise bullet points, mathematical formulas, and key definitions.</p>
+          </div>
+
+          <!-- Error State -->
+          <div id="error-state" class="hidden rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 space-y-1">
+            <div class="flex items-center gap-2 font-semibold">
+              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+              <span>Extraction Failed</span>
+            </div>
+            <p id="error-message" class="text-xs text-red-700 leading-relaxed"></p>
+          </div>
+
+          <!-- Rendered Results -->
+          <div id="results-container" class="space-y-7">
+            <!-- Executive Overview -->
+            <div id="section-overview" class="rounded-lg bg-paper border border-border p-4">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">Chapter Overview</p>
+              <p id="overview-text" class="text-sm text-ink leading-relaxed"></p>
+            </div>
+
+            <!-- Bullet Summary -->
+            <div id="section-summary" class="space-y-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="list-checks" class="w-4 h-4 text-navy"></i>
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-ink">Concise Bullet Summary</h3>
+              </div>
+              <ul id="summary-list" class="space-y-2.5 text-sm text-ink leading-relaxed"></ul>
+            </div>
+
+            <!-- Key Formulas -->
+            <div id="section-formulas" class="space-y-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="sigma" class="w-4 h-4 text-navy"></i>
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-ink">Key Formulas &amp; Equations</h3>
+              </div>
+              <div id="formulas-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+            </div>
+
+            <!-- Core Definitions -->
+            <div id="section-definitions" class="space-y-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="bookmark" class="w-4 h-4 text-navy"></i>
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-ink">Key Terms &amp; Exam Takeaways</h3>
+              </div>
+              <div id="definitions-list" class="divide-y divide-border border border-border rounded-lg bg-paper/40"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- API Key & Instructions Modal -->
+  <div id="api-modal" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-surface border border-border rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-border flex items-center justify-between bg-paper/50">
+        <div>
+          <h2 class="editorial-title text-xl font-semibold text-ink">AI Provider &amp; API Key Setup</h2>
+          <p class="text-xs text-muted mt-0.5">Bring your own key from Google Gemini, Anthropic Claude, or OpenAI ChatGPT.</p>
+        </div>
+        <button id="close-modal-btn" type="button" class="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-paper transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="px-6 pt-3 border-b border-border flex gap-5 text-xs font-semibold">
+        <button type="button" data-modal-tab="config" class="modal-tab pb-2.5 border-b-2 border-navy text-navy">Paste API Key</button>
+        <button type="button" data-modal-tab="guide" class="modal-tab pb-2.5 border-b-2 border-transparent text-muted hover:text-ink">How to Get an API Key</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto space-y-5">
+        <!-- Tab 1: Paste API Key -->
+        <div id="modal-panel-config" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-ink mb-2">Select AI Provider</label>
+            <div class="grid grid-cols-3 gap-2.5">
+              <button type="button" data-provider="gemini" class="provider-card text-left p-3 rounded-lg border-2 border-navy bg-navy-soft/50 transition-colors">
+                <p class="text-xs font-semibold text-ink">Google Gemini</p>
+                <p class="text-[11px] text-muted mt-0.5">gemini-3.5-flash-lite + fallback</p>
+              </button>
+              <button type="button" data-provider="claude" class="provider-card text-left p-3 rounded-lg border border-border bg-surface hover:bg-paper transition-colors">
+                <p class="text-xs font-semibold text-ink">Anthropic Claude</p>
+                <p class="text-[11px] text-muted mt-0.5">claude-haiku-5-5 + fallback</p>
+              </button>
+              <button type="button" data-provider="openai" class="provider-card text-left p-3 rounded-lg border border-border bg-surface hover:bg-paper transition-colors">
+                <p class="text-xs font-semibold text-ink">OpenAI ChatGPT</p>
+                <p class="text-[11px] text-muted mt-0.5">gpt-6-luna + fallback</p>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="api-key-input" class="text-xs font-semibold text-ink">API Key</label>
+              <button id="switch-to-guide-link" type="button" class="text-xs font-medium text-navy hover:underline">Need a key? View instructions &rarr;</button>
+            </div>
+            <div class="relative">
+              <input id="api-key-input" type="password" placeholder="Paste your API key here..." class="w-full rounded-lg border border-border bg-paper/50 focus:bg-surface pl-3.5 pr-10 py-2.5 text-sm font-mono text-ink placeholder:font-sans placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy" />
+              <button id="toggle-key-vis-btn" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink" title="Show or hide key">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <p class="text-[11px] text-muted mt-2 flex items-start gap-1.5">
+              <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-sage"></i>
+              <span>Stored locally in your browser's <code class="font-mono">localStorage</code> and sent directly from your browser to the selected provider's official HTTPS API.</span>
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between pt-3 border-t border-border">
+            <button id="clear-key-btn" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-red-700 hover:bg-red-50 transition-colors">Remove Saved Key</button>
+            <button id="save-key-btn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-navy hover:bg-navy-hover text-white transition-colors">Save &amp; Connect</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: How to Get an API Key -->
+        <div id="modal-panel-guide" class="hidden space-y-4">
+          <p class="text-xs text-muted leading-relaxed">Follow any of the guides below to generate a personal API key. Never share your secret key publicly.</p>
+
+          <!-- Google Gemini -->
+          <div class="rounded-lg border border-border p-4 bg-paper/40 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-ink">1. Google Gemini (Free Tier Available)</h3>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-sage-soft text-sage">Recommended for Students</span>
+            </div>
+            <ol class="list-decimal list-inside text-xs text-ink space-y-1.5 leading-relaxed">
+              <li>Visit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-navy font-medium underline">aistudio.google.com/apikey</a> and sign in with your Google account.</li>
+              <li>Click <strong>Create API key</strong> and select a Google Cloud project (or create a new one).</li>
+              <li>Copy the generated key (starts with <code class="font-mono bg-surface px-1 py-0.5 rounded border border-border">AIza...</code>) and paste it under <strong>Google Gemini</strong>.</li>
+            </ol>
+          </div>
+
+          <!-- Anthropic Claude -->
+          <div class="rounded-lg border border-border p-4 bg-paper/40 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-ink">2. Anthropic Claude</h3>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-navy-soft text-navy">Strong at Long Chapters</span>
+            </div>
+            <ol class="list-decimal list-inside text-xs text-ink space-y-1.5 leading-relaxed">
+              <li>Go to <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer" class="text-navy font-medium underline">console.anthropic.com/settings/keys</a> and sign in.</li>
+              <li>Ensure billing credits are enabled under <strong>Plans &amp; Billing</strong>.</li>
+              <li>Click <strong>Create Key</strong>, name it (e.g., <code class="font-mono">Study AI</code>), and copy the key (starts with <code class="font-mono bg-surface px-1 py-0.5 rounded border border-border">sk-ant-...</code>).</li>
+            </ol>
+          </div>
+
+          <!-- OpenAI ChatGPT -->
+          <div class="rounded-lg border border-border p-4 bg-paper/40 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-ink">3. OpenAI (ChatGPT / GPT-4o)</h3>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-paper text-muted border border-border">Pay-as-you-go</span>
+            </div>
+            <ol class="list-decimal list-inside text-xs text-ink space-y-1.5 leading-relaxed">
+              <li>Open <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" class="text-navy font-medium underline">platform.openai.com/api-keys</a> and sign in.</li>
+              <li>Add a small credit balance under <strong>Settings &rarr; Billing</strong> (separate from ChatGPT Plus).</li>
+              <li>Click <strong>Create new secret key</strong>, copy the <code class="font-mono bg-surface px-1 py-0.5 rounded border border-border">sk-...</code> key immediately, and paste it here.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
+
+  <script>
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // State
+    const STORAGE_KEY = 'study_ai_byok_v1';
+    const state = {
+      provider: 'gemini',
+      apiKey: '',
+      uploadedFile: null, // { name, size, type, pages? }
+      imageBase64: null,  // { mimeType, data }
+      activeTab: 'all',
+      currentResult: null
+    };
+
+    const SAMPLES = {
+      thermodynamics: {
+        title: 'Thermodynamics Ch. 4: First & Second Laws',
+        text: `Chapter 4: Laws of Thermodynamics and Heat Engines.
+The First Law of Thermodynamics states that energy cannot be created or destroyed, only transformed. For a closed system, the change in internal energy ΔU equals the heat Q added to the system minus the work W done by the system: ΔU = Q - W. For an ideal gas undergoing an isothermal process (constant temperature T), ΔU = 0, so Q = W = nRT ln(V2/V1). In an adiabatic process, no heat is exchanged (Q = 0), so ΔU = -W, and P*V^γ = constant where γ = Cp/Cv.
+The Second Law of Thermodynamics introduces entropy S, a measure of disorder. For a reversible process, ΔS = ∫ dQ_rev / T. For any spontaneous process in an isolated system, ΔS_total >= 0. A Carnot engine operating between a hot reservoir Th and cold reservoir Tc achieves the maximum theoretical efficiency: η_max = 1 - (Tc / Th), where temperatures must be in Kelvin.`
+      },
+      'linear-algebra': {
+        title: 'Linear Algebra: Eigenvalues & Diagonalization',
+        text: `Eigenvalues and Eigenvectors.
+For a square n×n matrix A, a nonzero vector v is an eigenvector of A if Av = λv for some scalar λ, called the eigenvalue. To find eigenvalues, solve the characteristic equation det(A - λI) = 0. Once λ is found, the corresponding eigenspace is the null space of (A - λI), meaning (A - λI)v = 0.
+Key properties: The sum of the eigenvalues equals the trace of A (tr(A) = Σ λ_i), and the product of the eigenvalues equals the determinant of A (det(A) = Π λ_i). If A has n linearly independent eigenvectors, A can be diagonalized as A = P D P^(-1), where D is a diagonal matrix of eigenvalues and P has the eigenvectors as columns. Symmetric matrices (A = A^T) always have real eigenvalues and orthogonal eigenvectors.`
+      },
+      kinetics: {
+        title: 'Chemical Kinetics: Rate Laws & Activation Energy',
+        text: `Chemical Kinetics studies reaction rates and mechanisms.
+For a reaction aA + bB -> products, the rate law is Rate = k[A]^m[B]^n, where k is the rate constant and m, n are reaction orders determined experimentally.
+Integrated Rate Laws:
+- Zero-order: [A] = [A]0 - kt, half-life t_1/2 = [A]0 / (2k).
+- First-order: ln[A] = ln[A]0 - kt, half-life t_1/2 = ln(2) / k ≈ 0.693 / k (independent of initial concentration).
+- Second-order: 1/[A] = 1/[A]0 + kt, half-life t_1/2 = 1 / (k[A]0).
+Temperature dependence follows the Arrhenius Equation: k = A * exp(-Ea / (RT)), where Ea is activation energy, R = 8.314 J/(mol·K), and T is temperature in Kelvin. Taking the natural log gives ln(k) = -Ea/(RT) + ln(A).`
+      }
+    };
+
+    const INITIAL_SAMPLE_OUTPUT = {
+      title: 'Classical Mechanics: Work, Energy & Momentum',
+      overview: 'This chapter establishes the relationship between forces, work, and mechanical energy, showing how conservation laws simplify complex motion problems when external non-conservative forces are absent.',
+      bullets: [
+        'Work is the scalar dot product of force and displacement; only the force component parallel to motion changes kinetic energy.',
+        'The Work-Energy Theorem states that net work done on an object equals its change in kinetic energy.',
+        'Conservative forces (gravity, ideal springs) store energy as potential energy U, whereas friction dissipates mechanical energy as heat.',
+        'Total mechanical energy (K + U) remains constant in an isolated system with only conservative forces.',
+        'Linear momentum p = mv is conserved in all collisions when net external impulse is zero; kinetic energy is conserved only in elastic collisions.'
+      ],
+      formulas: [
+        {
+          name: 'Work-Energy Theorem',
+          latex: 'W_{\\text{net}} = \\Delta K = \\frac{1}{2}mv_f^2 - \\frac{1}{2}mv_i^2',
+          variables: 'W_net: net work (J), m: mass (kg), v: speed (m/s)'
+        },
+        {
+          name: 'Conservation of Mechanical Energy',
+          latex: 'K_i + U_i = K_f + U_f',
+          variables: 'K: kinetic energy, U: potential energy (mgh or ½kx²)'
+        },
+        {
+          name: 'Impulse-Momentum Theorem',
+          latex: '\\vec{J} = \\int \\vec{F}\\,dt = \\Delta \\vec{p} = m\\vec{v}_f - m\\vec{v}_i',
+          variables: 'J: impulse (N·s), F: force (N), p: momentum (kg·m/s)'
+        },
+        {
+          name: 'Elastic Potential Energy',
+          latex: 'U_s = \\frac{1}{2}kx^2',
+          variables: 'k: spring constant (N/m), x: displacement from equilibrium (m)'
+        }
+      ],
+      definitions: [
+        { term: 'Conservative Force', detail: 'A force whose work is path-independent (e.g., gravity, electrostatic force).' },
+        { term: 'Elastic vs. Inelastic Collision', detail: 'Momentum is conserved in both; kinetic energy is conserved only in elastic collisions.' },
+        { term: 'Power (P)', detail: 'Rate of work done: P = dW/dt = F·v, measured in Watts (J/s).' }
+      ]
+    };
+
+    // DOM Helpers
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, type = 'info') {
+      const wrap = $('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-700 text-white'
+        : type === 'success'
+        ? 'bg-sage text-white'
+        : 'bg-ink text-white';
+      el.className = `${colors} px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium flex items-center gap-2 transition-opacity`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3000);
+    }
+
+    function loadSavedCredentials() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.provider) state.provider = parsed.provider;
+          if (parsed.apiKey) state.apiKey = parsed.apiKey;
+        }
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+      updateApiStatusUI();
+    }
+
+    function saveCredentials(provider, apiKey) {
+      state.provider = provider;
+      state.apiKey = apiKey;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ provider, apiKey }));
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+      updateApiStatusUI();
+    }
+
+    function updateApiStatusUI() {
+      const dot = $('api-status-dot');
+      const label = $('api-status-label');
+      const providerNames = { gemini: 'Gemini', claude: 'Claude', openai: 'ChatGPT' };
+      if (state.apiKey && state.apiKey.trim().length > 5) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-600';
+        label.textContent = `${providerNames[state.provider] || 'AI'} Connected`;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        label.textContent = 'Connect API Key';
+      }
+
+      document.querySelectorAll('.provider-card').forEach((card) => {
+        const p = card.dataset.provider;
+        if (p === state.provider) {
+          card.className = 'provider-card text-left p-3 rounded-lg border-2 border-navy bg-navy-soft/50 transition-colors';
+        } else {
+          card.className = 'provider-card text-left p-3 rounded-lg border border-border bg-surface hover:bg-paper transition-colors';
+        }
+      });
+      $('api-key-input').value = state.apiKey || '';
+    }
+
+    // Modal Controls
+    function openModal(tab = 'config') {
+      $('api-modal').classList.remove('hidden');
+      switchModalTab(tab);
+    }
+
+    function closeModal() {
+      $('api-modal').classList.add('hidden');
+    }
+
+    function switchModalTab(tab) {
+      document.querySelectorAll('.modal-tab').forEach((btn) => {
+        const active = btn.dataset.modalTab === tab;
+        btn.className = active
+          ? 'modal-tab pb-2.5 border-b-2 border-navy text-navy'
+          : 'modal-tab pb-2.5 border-b-2 border-transparent text-muted hover:text-ink';
+      });
+      $('modal-panel-config').classList.toggle('hidden', tab !== 'config');
+      $('modal-panel-guide').classList.toggle('hidden', tab !== 'guide');
+    }
+
+    // File Handling (PDF, Images, Text)
+    async function handleFile(file) {
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      state.uploadedFile = { name: file.name, size: file.size, type: file.type };
+      state.imageBase64 = null;
+      $('image-preview-wrap').classList.add('hidden');
+
+      if (ext === 'pdf' || file.type === 'application/pdf') {
+        if (!window.pdfjsLib) {
+          showToast('PDF parser is still loading. Try again in a moment.', 'error');
+          return;
+        }
+        try {
+          showToast('Extracting text from PDF...');
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          let fullText = '';
+          const maxPages = Math.min(pdf.numPages, 40);
+          for (let i = 1; i <= maxPages; i++) {
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            const pageText = content.items.map((item) => item.str).join(' ');
+            fullText += `\n--- Page ${i} ---\n${pageText}`;
+          }
+          $('notes-textarea').value = fullText.trim();
+          updateCharCount();
+          showFileChip(file.name, `${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''} extracted`);
+          showToast(`Extracted ${pdf.numPages} pages from PDF`, 'success');
+        } catch (err) {
+          showToast('Could not read PDF text. If it is a scanned PDF, upload page images instead.', 'error');
+        }
+      } else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext) || file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const base64 = dataUrl.split(',')[1];
+          state.imageBase64 = { mimeType: file.type || 'image/jpeg', data: base64 };
+          $('image-preview').src = dataUrl;
+          $('image-preview-wrap').classList.remove('hidden');
+          showFileChip(file.name, `${(file.size / 1024).toFixed(0)} KB · Handwritten/Image Note`);
+          showToast('Handwritten note image attached', 'success');
+        };
+        reader.readAsDataURL(file);
+      } else {
+        const text = await file.text();
+        $('notes-textarea').value = text;
+        updateCharCount();
+        showFileChip(file.name, `${(file.size / 1024).toFixed(1)} KB · Text Document`);
+        showToast('Document loaded', 'success');
+      }
+    }
+
+    function showFileChip(name, meta) {
+      $('file-name').textContent = name;
+      $('file-meta').textContent = meta;
+      $('file-preview').classList.remove('hidden');
+    }
+
+    function clearInputs() {
+      state.uploadedFile = null;
+      state.imageBase64 = null;
+      $('file-input').value = '';
+      $('file-preview').classList.add('hidden');
+      $('image-preview-wrap').classList.add('hidden');
+      $('notes-textarea').value = '';
+      updateCharCount();
+    }
+
+    function updateCharCount() {
+      const len = $('notes-textarea').value.length;
+      $('char-count').textContent = `${len.toLocaleString()} chars`;
+    }
+
+    // Render Output
+    function renderResult(data, statusNote = null) {
+      state.currentResult = data;
+      $('loading-state').classList.add('hidden');
+      $('error-state').classList.add('hidden');
+      $('results-container').classList.remove('hidden');
+
+      $('output-doc-title').textContent = data.title || 'Study Summary';
+      $('overview-text').textContent = data.overview || '';
+
+      if (statusNote) {
+        $('output-status-text').textContent = statusNote;
+        $('banner-connect-btn').classList.toggle('hidden', !!state.apiKey);
+      }
+
+      // Bullets
+      const summaryList = $('summary-list');
+      summaryList.innerHTML = '';
+      (data.bullets || []).forEach((b) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-2.5';
+        li.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-navy mt-2 shrink-0"></span><span></span>`;
+        li.querySelector('span:last-child').textContent = b;
+        summaryList.appendChild(li);
+      });
+
+      // Formulas
+      const formulasGrid = $('formulas-grid');
+      formulasGrid.innerHTML = '';
+      const formulas = data.formulas || [];
+      $('formula-count').textContent = formulas.length;
+      if (formulas.length === 0) {
+        formulasGrid.innerHTML = '<p class="text-xs text-muted col-span-2 italic">No mathematical formulas were detected in this material.</p>';
+      } else {
+        formulas.forEach((f) => {
+          const card = document.createElement('div');
+          card.className = 'formula-box rounded-lg border border-border bg-paper/50 p-3.5 flex flex-col justify-between';
+          const titleEl = document.createElement('p');
+          titleEl.className = 'text-xs font-semibold text-navy mb-1';
+          titleEl.textContent = f.name || 'Formula';
+
+          const mathEl = document.createElement('div');
+          mathEl.className = 'text-ink my-1 overflow-x-auto';
+          if (window.katex && f.latex) {
+            try {
+              window.katex.render(f.latex, mathEl, { displayMode: true, throwOnError: false });
+            } catch (e) {
+              mathEl.textContent = f.latex;
+            }
+          } else {
+            mathEl.className = 'font-mono text-xs bg-surface p-2 rounded border border-border my-1';
+            mathEl.textContent = f.latex || '';
+          }
+
+          const varEl = document.createElement('p');
+          varEl.className = 'text-[11px] text-muted mt-1.5 leading-snug';
+          varEl.textContent = f.variables || '';
+
+          card.appendChild(titleEl);
+          card.appendChild(mathEl);
+          if (f.variables) card.appendChild(varEl);
+          formulasGrid.appendChild(card);
+        });
+      }
+
+      // Definitions
+      const defList = $('definitions-list');
+      defList.innerHTML = '';
+      const defs = data.definitions || [];
+      if (defs.length === 0) {
+        $('section-definitions').classList.add('hidden');
+      } else {
+        $('section-definitions').classList.remove('hidden');
+        defs.forEach((d) => {
+          const row = document.createElement('div');
+          row.className = 'px-4 py-2.5 text-xs leading-relaxed';
+          row.innerHTML = `<span class="font-semibold text-ink"></span> <span class="text-muted">&mdash;</span> <span class="text-ink/90"></span>`;
+          row.querySelector('span:first-child').textContent = d.term;
+          row.querySelector('span:last-child').textContent = d.detail;
+          defList.appendChild(row);
+        });
+      }
+
+      applyOutputTab(state.activeTab);
+    }
+
+    function applyOutputTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.output-tab').forEach((btn) => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'output-tab pb-2.5 border-b-2 border-navy text-navy'
+          : 'output-tab pb-2.5 border-b-2 border-transparent text-muted hover:text-ink';
+      });
+      $('section-overview').classList.toggle('hidden', tab === 'formulas');
+      $('section-summary').classList.toggle('hidden', tab === 'formulas');
+      $('section-formulas').classList.toggle('hidden', tab === 'summary');
+      $('section-definitions').classList.toggle('hidden', tab === 'formulas' || !(state.currentResult?.definitions?.length));
+    }
+
+    // Build Prompt
+    function buildStudyPrompt() {
+      const depth = $('depth-select').value;
+      const focus = $('focus-select').value;
+      const text = $('notes-textarea').value.trim();
+
+      return `You are an academic study assistant. Analyze the provided study material (chapter text, PDF extract, or handwritten notes image) and return ONLY valid JSON with no markdown code fences.
+
+Depth preference: ${depth}
+Focus preference: ${focus}
+
+Required JSON schema:
+{
+  "title": "Concise academic title for the notes",
+  "overview": "2-sentence executive summary of the material",
+  "bullets": ["Short, high-yield bullet point 1", "Bullet point 2", "..."],
+  "formulas": [
+    {
+      "name": "Formula Name",
+      "latex": "Valid LaTeX math expression without $ delimiters, e.g. \\\\Delta U = Q - W",
+      "variables": "Brief legend of symbols and units"
+    }
+  ],
+  "definitions": [
+    {
+      "term": "Key Term or Exam Tip",
+      "detail": "Clear 1-sentence definition or takeaway"
+    }
+  ]
+}
+
+Study Material:
+${text || '(See attached handwritten notes image.)'}`;
+    }
+
+    function parseAIJson(rawText) {
+      const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace !== -1) {
+        return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+      }
+      return JSON.parse(cleaned);
+    }
+
+    // Ordered model fallback chains (newest/cost-effective first, with resilient fallbacks)
+    const MODEL_CHAINS = {
+      gemini: [
+        'gemini-3.5-flash-lite',
+        'gemini-3.6-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.8-flash'
+      ],
+      claude: [
+        'claude-haiku-5-5',
+        'claude-sonnet-5-5',
+        'claude-opus-5-5',
+        'claude-haiku-4-5',
+        'claude-sonnet-4-5'
+      ],
+      openai: [
+        'gpt-6-luna',
+        'gpt-6.1-terra',
+        'gpt-6.2-sol',
+        'gpt-4o-mini',
+        'gpt-4o'
+      ]
+    };
+
+    class ApiError extends Error {
+      constructor(message, status, code = '') {
+        super(message);
+        this.status = status;
+        this.code = code;
+      }
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function classifyError(err) {
+      const status = err.status || 0;
+      const msg = (err.message || '').toLowerCase();
+      const code = (err.code || '').toLowerCase();
+
+      if (
+        (status === 401 || status === 403 || code.includes('invalid_api_key') || code.includes('authentication')) &&
+        !msg.includes('model')
+      ) {
+        return 'auth';
+      }
+      if (
+        status === 404 ||
+        code.includes('model_not_found') ||
+        msg.includes('no longer available') ||
+        msg.includes('not available') ||
+        msg.includes('not found') ||
+        msg.includes('does not exist') ||
+        msg.includes('deprecated') ||
+        msg.includes('unsupported model') ||
+        (status === 400 && msg.includes('model'))
+      ) {
+        return 'unavailable';
+      }
+      if (
+        status === 429 ||
+        code.includes('rate_limit') ||
+        code.includes('insufficient_quota') ||
+        msg.includes('quota') ||
+        msg.includes('rate limit') ||
+        msg.includes('limit reached') ||
+        msg.includes('resource_exhausted')
+      ) {
+        return 'limit';
+      }
+      if (
+        status === 408 ||
+        status === 500 ||
+        status === 502 ||
+        status === 503 ||
+        status === 504 ||
+        status === 529 ||
+        msg.includes('overloaded') ||
+        msg.includes('busy') ||
+        msg.includes('temporarily unavailable') ||
+        msg.includes('try again') ||
+        msg.includes('timeout') ||
+        err.name === 'TypeError'
+      ) {
+        return 'busy';
+      }
+      return 'other';
+    }
+
+    function extractGeminiInteractionText(data) {
+      if (typeof data.output_text === 'string' && data.output_text.trim()) {
+        return data.output_text;
+      }
+      if (Array.isArray(data.outputs) && data.outputs.length > 0) {
+        for (let i = data.outputs.length - 1; i >= 0; i--) {
+          const out = data.outputs[i];
+          if (typeof out?.text === 'string' && out.text.trim()) return out.text;
+          if (Array.isArray(out?.content)) {
+            const txt = out.content.map((c) => c?.text || '').join('');
+            if (txt.trim()) return txt;
+          }
+        }
+      }
+      if (Array.isArray(data.steps)) {
+        for (let i = data.steps.length - 1; i >= 0; i--) {
+          const step = data.steps[i];
+          if (step?.type === 'model_output' && Array.isArray(step.content)) {
+            const txt = step.content.map((c) => c?.text || '').join('');
+            if (txt.trim()) return txt;
+          }
+        }
+      }
+      return '';
+    }
+
+    // Provider API Calls
+    async function callGemini(apiKey, model, prompt, imageObj) {
+      const input = imageObj
+        ? [
+            { type: 'text', text: prompt },
+            { type: 'image', data: imageObj.data, mime_type: imageObj.mimeType }
+          ]
+        : prompt;
+
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify({
+          model,
+          input,
+          store: false,
+          generation_config: { temperature: 0.2 }
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new ApiError(data.error?.message || `Gemini Interactions API error (${res.status})`, res.status, data.error?.status || '');
+      }
+      const text = extractGeminiInteractionText(data);
+      if (!text) throw new ApiError('Empty response from Gemini Interactions API.', res.status);
+      return parseAIJson(text);
+    }
+
+    async function callClaude(apiKey, model, prompt, imageObj) {
+      const content = [];
+      if (imageObj) {
+        content.push({
+          type: 'image',
+          source: { type: 'base64', media_type: imageObj.mimeType, data: imageObj.data }
+        });
+      }
+      content.push({ type: 'text', text: prompt });
+
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 2048,
+          messages: [{ role: 'user', content }]
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new ApiError(data.error?.message || `Claude API error (${res.status})`, res.status, data.error?.type || '');
+      }
+      const text = data.content?.[0]?.text;
+      if (!text) throw new ApiError('Empty response from Claude.', res.status);
+      return parseAIJson(text);
+    }
+
+    async function callOpenAI(apiKey, model, prompt, imageObj) {
+      const content = [{ type: 'text', text: prompt }];
+      if (imageObj) {
+        content.push({
+          type: 'image_url',
+          image_url: { url: `data:${imageObj.mimeType};base64,${imageObj.data}` }
+        });
+      }
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          response_format: { type: 'json_object' },
+          messages: [{ role: 'user', content }]
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new ApiError(data.error?.message || `OpenAI API error (${res.status})`, res.status, data.error?.code || '');
+      }
+      const text = data.choices?.[0]?.message?.content;
+      if (!text) throw new ApiError('Empty response from OpenAI.', res.status);
+      return parseAIJson(text);
+    }
+
+    async function executeWithRetryAndFallback(provider, callFn, onStatus) {
+      const models = MODEL_CHAINS[provider] || [];
+      const maxBusyRetries = 3;
+      const retryDelays = [1200, 2500, 4500];
+      let lastError = null;
+
+      for (let mIdx = 0; mIdx < models.length; mIdx++) {
+        const model = models[mIdx];
+        for (let attempt = 1; attempt <= maxBusyRetries; attempt++) {
+          try {
+            onStatus(
+              attempt === 1
+                ? `Analyzing with ${model}...`
+                : `Model ${model} is busy — retrying (${attempt}/${maxBusyRetries})...`
+            );
+            const result = await callFn(model);
+            return { result, model };
+          } catch (err) {
+            lastError = err;
+            const kind = classifyError(err);
+
+            if (kind === 'auth') {
+              throw err;
+            }
+            if (kind === 'unavailable' || kind === 'limit') {
+              const reason = kind === 'limit' ? 'rate limit reached' : 'unavailable';
+              if (mIdx < models.length - 1) {
+                onStatus(`${model} ${reason} — switching to ${models[mIdx + 1]}...`);
+                await sleep(400);
+              }
+              break;
+            }
+            if (kind === 'busy' && attempt < maxBusyRetries) {
+              const waitMs = retryDelays[attempt - 1] || 3000;
+              onStatus(`${model} is busy — waiting ${(waitMs / 1000).toFixed(1)}s before retry...`);
+              await sleep(waitMs);
+              continue;
+            }
+            // Busy retries exhausted or other model-level error: try next model
+            if (mIdx < models.length - 1) {
+              onStatus(`${model} still busy — switching to ${models[mIdx + 1]}...`);
+              await sleep(400);
+            }
+            break;
+          }
+        }
+      }
+      throw lastError || new Error('All available models failed or reached their limits.');
+    }
+
+    async function runSummarization() {
+      const text = $('notes-textarea').value.trim();
+      if (!text && !state.imageBase64) {
+        showToast('Please upload a PDF/image or paste your notes first.', 'error');
+        return;
+      }
+      if (!state.apiKey || state.apiKey.trim().length < 6) {
+        openModal('config');
+        showToast('Paste your API key to run AI summarization.', 'info');
+        return;
+      }
+
+      $('summarize-btn').disabled = true;
+      $('summarize-btn-text').textContent = 'Analyzing...';
+      $('results-container').classList.add('hidden');
+      $('error-state').classList.add('hidden');
+      $('loading-state').classList.remove('hidden');
+      $('loading-status-text').textContent = 'Analyzing study material...';
+
+      try {
+        const prompt = buildStudyPrompt();
+        const apiKey = state.apiKey.trim();
+        const callForProvider = (model) => {
+          if (state.provider === 'gemini') return callGemini(apiKey, model, prompt, state.imageBase64);
+          if (state.provider === 'claude') return callClaude(apiKey, model, prompt, state.imageBase64);
+          return callOpenAI(apiKey, model, prompt, state.imageBase64);
+        };
+
+        const { result, model } = await executeWithRetryAndFallback(
+          state.provider,
+          callForProvider,
+          (statusMsg) => {
+            $('loading-status-text').textContent = statusMsg;
+          }
+        );
+
+        const providerNames = { gemini: 'Google Gemini', claude: 'Anthropic Claude', openai: 'OpenAI ChatGPT' };
+        renderResult(result, `Generated via ${providerNames[state.provider]} (${model}) · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+        showToast(`Study sheet generated (${model})`, 'success');
+      } catch (err) {
+        $('loading-state').classList.add('hidden');
+        $('error-state').classList.remove('hidden');
+        $('error-message').textContent = err.message || 'Could not reach the AI provider. Check your API key and network connection.';
+      } finally {
+        $('summarize-btn').disabled = false;
+        $('summarize-btn-text').textContent = 'Summarize & Extract Formulas';
+      }
+    }
+
+    // Local Heuristic Demo Extractor (when user clicks Preview without API key)
+    function runDemoExtraction() {
+      const text = $('notes-textarea').value.trim();
+      if (!text) {
+        renderResult(INITIAL_SAMPLE_OUTPUT, 'Demo preview loaded (Classical Mechanics sample).');
+        showToast('Loaded sample study sheet', 'info');
+        return;
+      }
+      const sentences = text.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 20);
+      const bullets = sentences.slice(0, 5).map((s) => s.trim());
+      const formulaMatches = text.match(/[A-Za-zΔλγ_]+\s*=\s*[^.;,\n]{2,35}/g) || [];
+      const formulas = formulaMatches.slice(0, 4).map((eq, idx) => ({
+        name: `Extracted Equation ${idx + 1}`,
+        latex: eq.trim(),
+        variables: 'Connect an AI key for full LaTeX formatting and variable definitions.'
+      }));
+
+      renderResult({
+        title: state.uploadedFile?.name || 'Local Preview Summary',
+        overview: sentences[0] || 'Local preview extracted from your pasted notes. Connect an AI API key for deep synthesis.',
+        bullets: bullets.length ? bullets : ['Upload a longer chapter or connect your AI key for detailed bullet extraction.'],
+        formulas,
+        definitions: []
+      }, 'Local Demo Mode preview. Connect Gemini, Claude, or ChatGPT for full AI synthesis.');
+      showToast('Demo preview generated', 'info');
+    }
+
+    // Copy Markdown
+    function copyStudySheet() {
+      const data = state.currentResult;
+      if (!data) return;
+      const md = [
+        `# ${data.title}`,
+        '',
+        data.overview,
+        '',
+        '## Key Bullet Summary',
+        ...(data.bullets || []).map((b) => `- ${b}`),
+        '',
+        '## Key Formulas',
+        ...(data.formulas || []).map((f) => `- **${f.name}**: \`${f.latex}\` (${f.variables})`),
+        '',
+        '## Key Terms',
+        ...(data.definitions || []).map((d) => `- **${d.term}**: ${d.detail}`)
+      ].join('\n');
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(md).then(() => showToast('Copied study sheet to clipboard', 'success')).catch(() => fallbackCopy(md));
+      } else {
+        fallbackCopy(md);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied study sheet to clipboard', 'success');
+      } catch (e) {
+        showToast('Copy failed', 'error');
+      }
+      ta.remove();
+    }
+
+    // Event Bindings
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) window.lucide.createIcons();
+      loadSavedCredentials();
+      renderResult(INITIAL_SAMPLE_OUTPUT);
+
+      $('open-api-btn').addEventListener('click', () => openModal('config'));
+      $('banner-connect-btn').addEventListener('click', () => openModal('config'));
+      $('open-guide-btn').addEventListener('click', () => openModal('guide'));
+      $('switch-to-guide-link').addEventListener('click', () => switchModalTab('guide'));
+      $('close-modal-btn').addEventListener('click', closeModal);
+      $('api-modal').addEventListener('click', (e) => {
+        if (e.target === $('api-modal')) closeModal();
+      });
+
+      document.querySelectorAll('.modal-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchModalTab(btn.dataset.modalTab));
+      });
+
+      document.querySelectorAll('.provider-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          state.provider = card.dataset.provider;
+          updateApiStatusUI();
+        });
+      });
+
+      $('toggle-key-vis-btn').addEventListener('click', () => {
+        const inp = $('api-key-input');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+
+      $('save-key-btn').addEventListener('click', () => {
+        const key = $('api-key-input').value.trim();
+        if (!key) {
+          showToast('Please paste an API key first.', 'error');
+          return;
+        }
+        saveCredentials(state.provider, key);
+        closeModal();
+        showToast('API key saved in browser', 'success');
+      });
+
+      $('clear-key-btn').addEventListener('click', () => {
+        saveCredentials(state.provider, '');
+        showToast('Saved API key removed', 'info');
+      });
+
+      // Dropzone
+      const dropzone = $('dropzone');
+      $('browse-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        $('file-input').click();
+      });
+      dropzone.addEventListener('click', () => $('file-input').click());
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('border-navy', 'bg-navy-soft/30');
+      });
+      dropzone.addEventListener('dragleave', () => {
+        dropzone.classList.remove('border-navy', 'bg-navy-soft/30');
+      });
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-navy', 'bg-navy-soft/30');
+        if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]);
+      });
+      $('file-input').addEventListener('change', (e) => {
+        if (e.target.files?.[0]) handleFile(e.target.files[0]);
+      });
+
+      $('remove-file-btn').addEventListener('click', clearInputs);
+      $('clear-input-btn').addEventListener('click', clearInputs);
+      $('notes-textarea').addEventListener('input', updateCharCount);
+
+      document.querySelectorAll('.sample-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sample = SAMPLES[btn.dataset.sample];
+          if (sample) {
+            clearInputs();
+            $('notes-textarea').value = sample.text;
+            updateCharCount();
+            showToast(`Loaded: ${sample.title}`, 'info');
+          }
+        });
+      });
+
+      document.querySelectorAll('.output-tab').forEach((btn) => {
+        btn.addEventListener('click', () => applyOutputTab(btn.dataset.tab));
+      });
+
+      $('summarize-btn').addEventListener('click', runSummarization);
+      $('demo-extract-btn').addEventListener('click', runDemoExtraction);
+      $('copy-md-btn').addEventListener('click', copyStudySheet);
+      $('print-btn').addEventListener('click', () => window.print());
+    });
+  </script>
+</body>
+</html>
